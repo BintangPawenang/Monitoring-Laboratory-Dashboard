@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci_root_password
+          MYSQL_DATABASE: monitoring_core_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pci_root_password"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=12
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Backend JS syntax check
+        run: |
+          find backend/src -name '*.js' -print0 | xargs -0 -n1 node --check
+
+      - name: Run frontend unit tests
+        run: npm run test:web
+
+      - name: Initialize test schema
+        run: |
+          mysql -h 127.0.0.1 -u root -pci_root_password < backend/schema.sql
+
+      - name: Run backend integration tests
+        env:
+          PORT: 4000
+          WEB_ORIGIN: http://localhost:3000
+          JWT_SECRET: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+          CREDENTIAL_ENCRYPTION_KEY: fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210
+          COOKIE_SECURE: "false"
+          CORE_DB_HOST: 127.0.0.1
+          CORE_DB_PORT: 3306
+          CORE_DB_USER: root
+          CORE_DB_PASSWORD: ci_root_password
+          CORE_DB_NAME: monitoring_core
+          TEST_DB_NAME: monitoring_core
+          ADMIN_USERNAME: ci_admin
+          ADMIN_PASSWORD: CiAdminStrongPassword!2026
+          MYSQL_ALLOWED_HOSTS: 127.0.0.1,localhost
+        run: npm run test:api
+
+      - name: Build Next.js frontend
+        env:
+          NEXT_PUBLIC_API_URL: /api
+        run: npm run build

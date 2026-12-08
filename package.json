@@ -1,0 +1,35 @@
+{
+  "name": "mysql-multi-viewer",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:api": "nodemon backend/src/server.js",
+    "dev:web": "next dev frontend",
+    "build": "next build frontend",
+    "start:api": "node backend/src/server.js",
+    "start:web": "next start frontend",
+    "test:api": "node --test backend/tests/api.test.js",
+    "test:web": "node --test frontend/tests/helpers.test.mjs",
+    "test": "node --test backend/tests/api.test.js frontend/tests/helpers.test.mjs"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cookie-parser": "^1.4.6",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "jose": "^5.9.6",
+    "mysql2": "^3.11.5",
+    "next": "^14.2.21",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "nodemon": "^3.1.7"
+  }
+}

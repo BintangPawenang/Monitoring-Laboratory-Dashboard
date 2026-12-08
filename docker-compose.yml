@@ -1,0 +1,69 @@
+services:
+  core-db:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${CORE_DB_NAME:-monitoring_core}
+      MYSQL_USER: ${CORE_DB_USER:-viewer_core}
+      MYSQL_PASSWORD: ${CORE_DB_PASSWORD:?Set CORE_DB_PASSWORD in environment}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_change_me}
+    volumes:
+      - core_db_data:/var/lib/mysql
+      - ./backend/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    restart: unless-stopped
+    depends_on:
+      core-db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      CREDENTIAL_ENCRYPTION_KEY: ${CREDENTIAL_ENCRYPTION_KEY:?Set CREDENTIAL_ENCRYPTION_KEY}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      TRUST_PROXY: ${TRUST_PROXY:-1}
+      CORE_DB_HOST: core-db
+      CORE_DB_PORT: 3306
+      CORE_DB_USER: ${CORE_DB_USER:-viewer_core}
+      CORE_DB_PASSWORD: ${CORE_DB_PASSWORD:?Set CORE_DB_PASSWORD}
+      CORE_DB_NAME: ${CORE_DB_NAME:-monitoring_core}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin1}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD}
+      MYSQL_ALLOWED_HOSTS: ${MYSQL_ALLOWED_HOSTS:-127.0.0.1,localhost}
+      MYSQL_SSL_REJECT_UNAUTHORIZED: ${MYSQL_SSL_REJECT_UNAUTHORIZED:-true}
+      MYSQL_STRICT_DNS_ALLOWLIST: ${MYSQL_STRICT_DNS_ALLOWLIST:-false}
+      ENFORCE_READONLY_GRANTS: ${ENFORCE_READONLY_GRANTS:-true}
+      USER_CACHE_TTL_MS: ${USER_CACHE_TTL_MS:-5000}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+      HEALTH_INTERVAL_MS: ${HEALTH_INTERVAL_MS:-20000}
+      DISCOVERY_INTERVAL_MS: ${DISCOVERY_INTERVAL_MS:-300000}
+      ACTIVITY_RETENTION_DAYS: ${ACTIVITY_RETENTION_DAYS:-90}
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+      args:
+        NEXT_PUBLIC_API_URL: /api
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      API_PROXY_TARGET: http://api:4000
+
+volumes:
+  core_db_data:

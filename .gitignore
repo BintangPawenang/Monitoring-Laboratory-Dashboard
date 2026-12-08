@@ -1,0 +1,9 @@
+node_modules/
+.next/
+frontend/.next/
+.env
+.env.*
+!.env.example
+*.log
+.agents/
+mysql-multi-viewer-clean.zip

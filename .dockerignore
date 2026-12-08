@@ -1,0 +1,8 @@
+node_modules
+frontend/.next
+.env
+.env.*
+!.env.example
+.git
+.agents
+*.log
