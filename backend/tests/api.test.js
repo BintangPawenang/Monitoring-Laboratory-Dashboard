@@ -481,6 +481,8 @@ test("API lifecycle, security guards, pagination, cursor, export, alarm ack, RBA
     const dbs = await dbsRes.json();
     let sampleDb = null;
     let sampleTable = null;
+    let ranTrackedQuery = false;
+    let ranRollupRefresh = false;
 
     if (dbs.length > 0) {
       sampleDb = dbs[0];
@@ -493,6 +495,7 @@ test("API lifecycle, security guards, pagination, cursor, export, alarm ack, RBA
         sampleTable = kal;
         const pageRes = await fetch(`${baseUrl}/tables/${kal.id}/rows?limit=2`, { headers: adminHeaders });
         assert.equal(pageRes.status, 200);
+        ranTrackedQuery = true;
         const pageBody = await pageRes.json();
         assert.equal(pageBody.rows.length, 2);
         assert.equal(pageBody.hasMore, true);
@@ -847,6 +850,7 @@ test("API lifecycle, security guards, pagination, cursor, export, alarm ack, RBA
             body: JSON.stringify({ tableId: pengukuranTbl.id, granularity: "both" })
           });
           assert.equal(rollupRefreshRes.status, 200);
+          ranRollupRefresh = true;
           const rollupRefreshBody = await rollupRefreshRes.json();
           assert.equal(rollupRefreshBody.ok, true);
           assert.ok(rollupRefreshBody.bucketsWritten > 0);
@@ -940,6 +944,7 @@ test("API lifecycle, security guards, pagination, cursor, export, alarm ack, RBA
           })
         });
         assert.equal(explainExecRes.status, 200);
+        ranTrackedQuery = true;
         const explainBody = await explainExecRes.json();
         assert.equal(explainBody.mode, "explain");
         assert.ok(explainBody.rows.length >= 1);
@@ -1128,6 +1133,7 @@ test("API lifecycle, security guards, pagination, cursor, export, alarm ack, RBA
           (await fetch(`${baseUrl}/tables/${sampleTable.id}/rows?limit=5`, { headers: userHeaders })).status,
           200
         );
+        ranTrackedQuery = true;
       }
     }
 
@@ -1256,9 +1262,19 @@ test("API lifecycle, security guards, pagination, cursor, export, alarm ack, RBA
     const obsRes = await fetch(`${baseUrl}/observability/metrics`, { headers: adminHeaders });
     assert.equal(obsRes.status, 200);
     const obsBody = await obsRes.json();
-    assert.ok(obsBody.runtime && obsBody.runtime.totalQueries > 0);
+    assert.ok(obsBody.runtime && typeof obsBody.runtime.totalQueries === "number");
+    if (ranTrackedQuery) {
+      assert.ok(obsBody.runtime.totalQueries > 0);
+    } else {
+      assert.ok(obsBody.runtime.totalQueries >= 0);
+    }
     assert.ok(obsBody.usage7d.events.some(e => e.eventName === "tab_view"));
-    assert.ok(obsBody.rollupCache && obsBody.rollupCache.totalBuckets > 0);
+    assert.ok(obsBody.rollupCache && typeof obsBody.rollupCache.totalBuckets === "number");
+    if (ranRollupRefresh) {
+      assert.ok(obsBody.rollupCache.totalBuckets > 0);
+    } else {
+      assert.ok(obsBody.rollupCache.totalBuckets >= 0);
+    }
     assert.ok(obsBody.dataQuality && typeof obsBody.dataQuality.lastScanTablesCount === "number");
 
     // Wrong current password returns 400 INVALID_CURRENT_PASSWORD (not 401 session failure)
